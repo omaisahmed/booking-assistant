@@ -1,0 +1,5 @@
+{"name": "Demo Kabab House", "mode": "order", "currency": "PKR", "timezone": "Asia/Karachi",
+ "open": "12:00", "close": "23:00", "closed_days": [], "capacity": 1,
+ "info": "Sample business. Takeaway and delivery. The delivery fee is confirmed by staff.",
+ "items": [{"name": "Seekh kabab plate", "price": 550}, {"name": "Chicken tikka", "price": 450},
+           {"name": "Naan", "price": 40}, {"name": "Cold drink", "price": 100}]}

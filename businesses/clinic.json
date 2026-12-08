@@ -1,0 +1,4 @@
+{"name": "Demo Clinic", "mode": "booking", "currency": "PKR", "timezone": "Asia/Karachi",
+ "open": "17:00", "close": "21:00", "closed_days": ["Sunday"], "capacity": 1,
+ "info": "Sample business. Appointments only. This chat cannot give medical advice. In an emergency, go to a hospital.",
+ "items": [{"name": "General consultation", "price": 1500, "minutes": 20}, {"name": "Follow-up visit", "price": 800, "minutes": 15}]}

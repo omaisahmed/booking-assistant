@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking Assistant</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<div class="phone">
+  <header><a href="/dashboard">Owner</a><h1 id="name">Booking Assistant</h1><div class="muted" id="hours"></div></header>
+  <div id="thread" aria-live="polite"><div class="msg">Assalam o alaikum! How can I help? This is a demo, so please don't enter real personal details.</div></div>
+  <div class="chips" id="chips"></div>
+  <form id="form"><input id="text" aria-label="Message" placeholder="Type a message" maxlength="500" autocomplete="off" required><button class="primary" id="send">Send</button></form>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const session = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2).padEnd(16, "0");
+function bubble(text, cls) {
+  const e = document.createElement("div");
+  e.className = "msg " + (cls || ""); e.textContent = text;  // never rendered as HTML
+  $("thread").append(e); e.scrollIntoView({block: "nearest"});
+  return e;
+}
+function chip(label) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.onclick = () => send(label);
+  return b;
+}
+let starters = [];
+async function send(message) {
+  if ($("send").disabled || !message.trim()) return;
+  const buttons = () => document.querySelectorAll("button");
+  buttons().forEach(b => b.disabled = true);
+  $("text").value = "";
+  bubble(message, "me");
+  const wait = bubble("Typing…");
+  try {
+    const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({session, message})});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong.");
+    wait.textContent = data.reply ?? "Our team has this chat now. They'll reply to you.";
+    $("chips").replaceChildren(...(data.reply?.includes("Reply YES") ? [chip("Yes"), chip("No")] : starters.map(chip)));
+  } catch (e) {
+    wait.textContent = e.message; wait.classList.add("error");
+    if (!$("text").value) $("text").value = message;
+  }
+  buttons().forEach(b => b.disabled = false);
+  wait.scrollIntoView({block: "nearest"});
+}
+$("form").onsubmit = e => { e.preventDefault(); send($("text").value); };
+fetch("/api/business").then(r => r.json()).then(b => {
+  $("name").textContent = b.name;
+  $("hours").textContent = "Open " + b.open + " to " + b.close;
+  starters = b.mode === "order" ? ["Show me the menu", "I want to order", "Talk to a person"]
+                                : ["What are your prices?", "I want to book", "Talk to a person"];
+  $("chips").replaceChildren(...starters.map(chip));
+});
+</script>
+</body>
+</html>

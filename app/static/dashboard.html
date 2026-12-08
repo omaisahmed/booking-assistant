@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Dashboard</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<div class="wrap">
+  <h1>Owner dashboard</h1><p><a href="/">Back to chat</a></p>
+  <form id="login"><input id="password" type="password" aria-label="Admin password" placeholder="Admin password" required><button class="primary">Open</button></form>
+  <p id="status" class="error" role="status"></p>
+  <div id="content" hidden>
+    <button id="refresh">Refresh</button>
+    <h2>Waiting for a person</h2><div id="waiting"></div>
+    <h2>Bookings and orders</h2><div class="scroll"><table id="records"></table></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+let password = "";
+async function api(url, options = {}) {
+  const r = await fetch(url, {...options, headers: {"X-Admin-Password": password, "Content-Type": "application/json"}});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
+  return data;
+}
+function action(label, url, body) {
+  const b = el("button", label);
+  b.onclick = async () => {
+    try { await api(url, {method: "POST", body: body && JSON.stringify(body)}); await load(); }
+    catch (e) { $("status").textContent = e.message; }
+  };
+  return b;
+}
+async function load() {
+  try {
+    const data = await api("/api/admin");
+    $("status").textContent = ""; $("content").hidden = false; $("login").hidden = true;
+    $("waiting").replaceChildren(...data.waiting.map(w => {
+      const card = el("div", undefined, "card");
+      card.append(el("strong", w.chat), el("div", w.handoff, "muted"));
+      w.messages.forEach(m => card.append(el("div", (m.role === "user" ? "Customer: " : "Assistant: ") + m.content)));
+      card.append(action("Return to assistant", "/api/admin/resume", {chat: w.chat}));
+      return card;
+    }));
+    if (!data.waiting.length) $("waiting").append(el("p", "Nobody is waiting.", "muted"));
+    const head = el("tr");
+    ["#", "Customer", "Details", "Total", "Status", ""].forEach(h => head.append(el("th", h)));
+    $("records").replaceChildren(head, ...data.records.map(r => {
+      const row = el("tr"), last = el("td");
+      [r.id, r.customer + " (" + r.chat.split(":")[0] + (r.chat.startsWith("wa:") ? " " + r.chat.slice(3) : "") + ")", r.summary, r.total, r.status].forEach(v => row.append(el("td", v)));
+      if (r.status === "confirmed") last.append(action("Cancel", "/api/admin/cancel/" + r.id));
+      row.append(last);
+      return row;
+    }));
+  } catch (e) { $("status").textContent = e.message; }
+}
+$("login").onsubmit = e => { e.preventDefault(); password = $("password").value; load(); };
+$("refresh").onclick = load;
+</script>
+</body>
+</html>

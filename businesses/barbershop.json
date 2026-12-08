@@ -1,0 +1,5 @@
+{"name": "Demo Barbershop", "mode": "booking", "currency": "PKR", "timezone": "Asia/Karachi",
+ "open": "11:00", "close": "22:00", "closed_days": [], "capacity": 2,
+ "info": "Sample business. Address: Demo Street, Karachi. Walk-ins welcome if a chair is free.",
+ "items": [{"name": "Haircut", "price": 600, "minutes": 30}, {"name": "Beard trim", "price": 300, "minutes": 20},
+           {"name": "Haircut and beard", "price": 800, "minutes": 45}]}
