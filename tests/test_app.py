@@ -142,3 +142,13 @@ def test_webhook_signature_and_duplicates(client, monkeypatch):
     for _ in range(2):
         assert client.post("/webhook", content=body, headers=signed).status_code == 200
     assert sent == [("923000000000", "Hello!")]
+
+
+@pytest.mark.parametrize("vercel,expected", [("1", "/tmp/assistant.db"), ("", "data/assistant.db")])
+def test_database_location(monkeypatch, vercel, expected):
+    monkeypatch.setenv("VERCEL", vercel)
+    monkeypatch.delenv("DB_PATH", raising=False)
+    monkeypatch.setattr(main, "Store", lambda path: path)
+    main.get_store.cache_clear()
+    assert main.get_store() == expected
+    main.get_store.cache_clear()

@@ -9,7 +9,8 @@ button,input{font:inherit;border:1px solid var(--line);border-radius:8px;padding
 button{cursor:pointer}button:disabled{opacity:.5}
 .primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
-.phone{max-width:520px;margin:auto;display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--paper)}
+.phone{max-width:520px;margin:auto;display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--paper);border-inline:1px solid #b9c9c3;box-shadow:0 0 24px #17302a1a}
+@media(max-width:520px){.phone{border-inline:0;box-shadow:none}}
 header{background:var(--green);color:#fff;padding:12px 16px}header .muted{color:#d6ebe4}header a{color:#fff;float:right}
 #thread{flex:1;overflow:auto;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
 .msg{max-width:85%;padding:8px 12px;border-radius:10px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}

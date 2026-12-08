@@ -34,7 +34,7 @@ async function send(message) {
   try {
     const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({session, message})});
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong.");
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Server error (" + r.status + "). Check the server logs.");
     wait.textContent = data.reply ?? "Our team has this chat now. They'll reply to you.";
     $("chips").replaceChildren(...(data.reply?.includes("Reply YES") ? [chip("Yes"), chip("No")] : starters.map(chip)));
   } catch (e) {

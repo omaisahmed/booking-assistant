@@ -29,7 +29,9 @@ CHATS_PER_MINUTE = 20
 
 @lru_cache
 def get_store() -> Store:
-    return Store(os.getenv("DB_PATH", "data/assistant.db"))
+    # Vercel only allows writing under /tmp, and anything there is temporary
+    default = "/tmp/assistant.db" if os.getenv("VERCEL") else "data/assistant.db"
+    return Store(os.getenv("DB_PATH") or default)
 
 
 def get_business() -> dict:
