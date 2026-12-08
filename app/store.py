@@ -37,6 +37,16 @@ class Store:
                                (chat, limit)).fetchall()
         return [{"role": r["role"], "content": r["text"]} for r in reversed(rows)]
 
+    def said(self, chat):
+        with self.db() as con:
+            return [r["text"] for r in con.execute(
+                "SELECT text FROM messages WHERE chat=? AND role='user' ORDER BY id DESC LIMIT 50", (chat,))]
+
+    def staff_messages(self, chat, after):
+        with self.db() as con:
+            return [dict(r) for r in con.execute(
+                "SELECT id, text FROM messages WHERE chat=? AND role='staff' AND id>? ORDER BY id", (chat, after))]
+
     def state(self, chat):
         with self.db() as con:
             row = con.execute("SELECT pending, handoff FROM chats WHERE chat=?", (chat,)).fetchone()
@@ -58,18 +68,26 @@ class Store:
 
     @staticmethod
     def _overlaps(con, starts, ends):
-        return con.execute("SELECT COUNT(*) FROM records WHERE status='confirmed' AND starts < ? AND ends > ?",
-                           (ends, starts)).fetchone()[0]
+        """Highest number of bookings running at the same moment within the slot."""
+        rows = con.execute("SELECT starts, ends FROM records WHERE status='confirmed' AND starts < ? AND ends > ?",
+                           (ends, starts)).fetchall()
+        moments = [starts] + [r["starts"] for r in rows if r["starts"] > starts]
+        return max(sum(r["starts"] <= m < r["ends"] for r in rows) for m in moments)
 
     def busy(self, starts, ends):
         with self.db() as con:
             return self._overlaps(con, starts, ends)
 
+    def has_booking(self, chat, pending):
+        with self.db() as con:
+            return con.execute("SELECT 1 FROM records WHERE status='confirmed' AND chat=? AND lower(customer)=lower(?) "
+                               "AND starts < ? AND ends > ?",
+                               (chat, pending["customer"], pending["ends"], pending["starts"])).fetchone() is not None
+
     def save(self, chat, pending, capacity):
         """Returns the new record id, or None if the slot filled up meanwhile."""
         with self.db() as con:
             con.execute("BEGIN IMMEDIATE")  # check and insert as one step
-            # Counting every overlap is conservative: it can refuse a slot, never double-book one.
             if pending["starts"] and self._overlaps(con, pending["starts"], pending["ends"]) >= capacity:
                 return None
             return con.execute(

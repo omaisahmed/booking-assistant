@@ -1,6 +1,7 @@
 """The model understands the customer; this code decides what is allowed and what gets saved."""
 import json
 import logging
+import re
 from datetime import datetime, timedelta
 
 from .business import now
@@ -17,6 +18,7 @@ def _tool(name, description, properties):
 
 
 TEXT = {"type": "string"}
+HANDOFF = "I've passed this to our team. Their reply will appear in this chat."
 
 
 def tools(business):
@@ -46,6 +48,18 @@ def _customer(args):
     if not name or len(name) > 60:
         raise ValueError("Ask for the customer's name")
     return name
+
+
+PLACEHOLDERS = {"guest", "customer", "user", "unknown", "anonymous", "client", "name", "na", "n a", "sir", "madam"}
+
+
+def check_name(business, name, said):
+    """The model must not invent a name: every word of it has to come from the customer."""
+    words = re.findall(r"\w+", str(name).lower())
+    typed = set(re.findall(r"\w+", " ".join(said).lower()))
+    items = {i["name"].lower() for i in business["items"]}
+    if (not words or " ".join(words) in PLACEHOLDERS | items or not set(words) <= typed):
+        raise ValueError("The customer has not given this name. Ask for their name and use it exactly as typed")
 
 
 def _check_open(business, start, end):
@@ -99,6 +113,8 @@ def _confirm(business, store, chat, pending):
             _check_open(business, now(business), now(business))
         except ValueError as error:
             return f"Sorry, we can't take the order now. {error}."
+    if pending["starts"] and store.has_booking(chat, pending):
+        return "You already have a booking at that time. Nothing new was saved."
     record = store.save(chat, pending, business["capacity"])
     if record is None:
         return "Sorry, that time just filled up. Please choose another time."
@@ -111,14 +127,14 @@ def _system(business):
     return (f"You are the chat assistant for {business['name']}. Reply briefly in the customer's language "
             "(English, Urdu or Roman Urdu). Use only the facts below; if you don't know, call handoff. "
             "Never say something is booked or ordered: only the system confirms. "
-            "Ask for missing details one at a time; never guess a name, date, time or address.\n"
+            "Ask for missing details one at a time; never guess a name, date, time or address. Pass the customer's name exactly as they typed it.\n"
             f"Now: {now(business).strftime('%A %Y-%m-%d %H:%M')}\n"
             f"Hours: {business['open']}-{business['close']}. Closed days: {', '.join(business['closed_days']) or 'none'}\n"
             f"{business['info']}\nList:\n{items}")
 
 
 def _respond(client, model, business, store, chat):
-    messages = [{"role": "system", "content": _system(business)}, *store.history(chat)]
+    messages = [{"role": "system", "content": _system(business)}, *({**m, "role": "assistant"} if m["role"] == "staff" else m for m in store.history(chat))]
     for _ in range(4):
         message = client.chat.completions.create(model=model, messages=messages, tools=tools(business)
                                                  ).choices[0].message
@@ -131,11 +147,12 @@ def _respond(client, model, business, store, chat):
                 args = json.loads(call.function.arguments)
                 if name == "handoff":
                     store.set_handoff(chat, str(args["reason"])[:200])
-                    return "I've passed this to our team. Someone will reply to you."
+                    return HANDOFF
                 allowed = "propose_order" if business["mode"] == "order" else "propose_booking"
                 if name != allowed:
                     raise ValueError("Unknown tool")
                 build = propose_order if name == "propose_order" else propose_booking
+                check_name(business, args["customer"], store.said(chat))
                 pending = build(business, store, args)
                 store.set_pending(chat, pending)
                 # Written by code, so the customer sees exactly what will be saved.
@@ -145,7 +162,7 @@ def _respond(client, model, business, store, chat):
                 log.info("tool %s rejected: %s", name, error)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": f"Error: {error}"})
     store.set_handoff(chat, "Assistant could not complete the request")
-    return "I've passed this to our team. Someone will reply to you."
+    return HANDOFF
 
 
 def handle(client_factory, business, store, chat, text) -> str | None:

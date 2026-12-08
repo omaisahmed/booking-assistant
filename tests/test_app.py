@@ -56,7 +56,7 @@ def records(store):
 
 
 def test_nothing_saved_until_yes(store, shop):
-    reply = agent.handle(factory(call("propose_booking", **BOOK)), shop, store, "c", "book")
+    reply = agent.handle(factory(call("propose_booking", **BOOK)), shop, store, "c", "book, I am Ali")
     assert "Reply YES" in reply and records(store) == []
     assert "Confirmed" in agent.handle(factory(), shop, store, "c", "Haan ji!")  # no model call needed
     assert records(store)[0]["total"] == 600
@@ -64,7 +64,7 @@ def test_nothing_saved_until_yes(store, shop):
 
 def test_no_and_other_messages_drop_proposal(store, shop):
     for second, extra in (("no", ()), ("actually, wait", (say("Sure"),))):
-        agent.handle(factory(call("propose_booking", **BOOK)), shop, store, "c", "book")
+        agent.handle(factory(call("propose_booking", **BOOK)), shop, store, "c", "book for Ali")
         agent.handle(factory(*extra), shop, store, "c", second)
     agent.handle(factory(say("Hello")), shop, store, "c", "yes")
     assert records(store) == []
@@ -87,7 +87,7 @@ def test_closed_day(store):
 
 def test_capacity_rechecked_at_confirmation(store, shop):
     for chat in ("a", "b", "c"):
-        agent.handle(factory(call("propose_booking", **BOOK)), shop, store, chat, "book")
+        agent.handle(factory(call("propose_booking", **BOOK)), shop, store, chat, "book for Ali")
     replies = [agent.handle(factory(), shop, store, chat, "yes") for chat in ("a", "b", "c")]
     assert "filled up" in replies[2] and len(records(store)) == 2
 
@@ -152,3 +152,37 @@ def test_database_location(monkeypatch, vercel, expected):
     main.get_store.cache_clear()
     assert main.get_store() == expected
     main.get_store.cache_clear()
+
+
+@pytest.mark.parametrize("name", ["Guest", "Ahmed", "Haircut", " "])
+def test_invented_name_is_not_proposed(store, shop, name):
+    reply = agent.handle(factory(call("propose_booking", **{**BOOK, "customer": name}), say("Your name?")),
+                         shop, store, "c", "haircut tomorrow at 3, guest")
+    assert reply == "Your name?" and store.state("c")[0] is None
+
+
+def test_capacity_counts_simultaneous_bookings_only(store, shop):
+    for start, end in (("15:00", "15:20"), ("15:20", "15:40")):
+        slot = {"customer": "x", "summary": "s", "total": 1,
+                "starts": f"2026-12-10T{start}", "ends": f"2026-12-10T{end}"}
+        assert store.save("c", slot, 2)
+    assert store.busy("2026-12-10T15:00", "2026-12-10T15:45") == 1
+
+
+def test_same_person_cannot_book_twice(store, shop):
+    for _ in range(2):
+        agent.handle(factory(call("propose_booking", **BOOK)), shop, store, "c", "book for Ali")
+        reply = agent.handle(factory(), shop, store, "c", "yes")
+    assert "already have a booking" in reply and len(records(store)) == 1
+
+
+def test_staff_reply_reaches_only_that_visitor(client, store, monkeypatch):
+    monkeypatch.setenv("ADMIN_PASSWORD", "secret")
+    auth, session = {"X-Admin-Password": "secret"}, "a" * 20
+    body = {"chat": "web:" + session, "message": "Hello from staff"}
+    assert client.post("/api/admin/reply", json=body).status_code == 401
+    assert client.post("/api/admin/reply", json=body, headers=auth).status_code == 409
+    store.set_handoff("web:" + session, "help")
+    assert client.post("/api/admin/reply", json=body, headers=auth).status_code == 200
+    assert client.get("/api/updates", headers={"X-Session": session}).json()[0]["text"] == "Hello from staff"
+    assert client.get("/api/updates", headers={"X-Session": "b" * 20}).json() == []

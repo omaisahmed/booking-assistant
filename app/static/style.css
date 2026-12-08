@@ -1,5 +1,6 @@
 :root{--bg:#eef1ee;--paper:#fff;--ink:#17302a;--muted:#5d716b;--line:#d2dcd8;--green:#11684f;--mine:#d9f3cf;--bad:#a4262c}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 .wrap{max-width:900px;margin:auto;padding:16px}
 a{color:var(--green)}

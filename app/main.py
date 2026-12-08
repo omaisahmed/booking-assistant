@@ -114,6 +114,31 @@ def resume(body: Resume, store=Depends(get_store)):
     return {"ok": True}
 
 
+class Reply(BaseModel):
+    chat: str = Field(max_length=100)
+    message: str = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/admin/reply", dependencies=[Depends(admin)])
+def staff_reply(body: Reply, store=Depends(get_store)):
+    if not store.state(body.chat)[1]:
+        raise HTTPException(409, "This chat is not waiting for a person. Refresh the dashboard.")
+    if body.chat.startswith("wa:"):
+        try:
+            whatsapp.send(body.chat[3:], body.message)
+        except Exception:
+            logging.exception("Could not send the staff reply")
+            raise HTTPException(502, "WhatsApp did not accept the message. Check the server logs.")
+    store.add_message(body.chat, "staff", body.message)
+    return {"ok": True}
+
+
+@app.get("/api/updates")
+def updates(after: int = 0, x_session: str = Header("", pattern=r"^[A-Za-z0-9-]{16,64}$"),
+            store=Depends(get_store)):
+    return store.staff_messages("web:" + x_session, after)
+
+
 @app.get("/webhook")
 def verify(request: Request):
     q, token = request.query_params, os.getenv("WHATSAPP_VERIFY_TOKEN", "")

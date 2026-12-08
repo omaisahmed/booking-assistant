@@ -24,6 +24,16 @@ function chip(label) {
   return b;
 }
 let starters = [];
+let seen = 0, waiting = false;
+setInterval(async () => {
+  if (!waiting || document.hidden) return;
+  waiting = false;  // avoid overlapping requests
+  try {
+    const r = await fetch("/api/updates?after=" + seen, {headers: {"X-Session": session}});
+    if (r.ok) for (const m of await r.json()) if (m.id > seen) { seen = m.id; bubble("Team: " + m.text); }
+  } catch {}
+  waiting = true;
+}, 5000);
 async function send(message) {
   if ($("send").disabled || !message.trim()) return;
   const buttons = () => document.querySelectorAll("button");
@@ -36,6 +46,7 @@ async function send(message) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Server error (" + r.status + "). Check the server logs.");
     wait.textContent = data.reply ?? "Our team has this chat now. They'll reply to you.";
+    if (data.reply === null || data.reply.includes("passed this to our team")) waiting = true;
     $("chips").replaceChildren(...(data.reply?.includes("Reply YES") ? [chip("Yes"), chip("No")] : starters.map(chip)));
   } catch (e) {
     wait.textContent = e.message; wait.classList.add("error");

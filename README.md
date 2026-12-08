@@ -29,7 +29,11 @@ Check Meta's current policies and pricing before using it with real customers.
 ## Limitations
 - SQLite on one server. It needs a persistent disk: bookings would be lost on serverless hosts such as Vercel
 - Replies are processed while WhatsApp waits; use a job queue for real traffic
-- After a handoff the owner replies from their own tools; the dashboard cannot send messages
+- The dashboard does not refresh by itself or notify staff of a new handoff
+- A web visitor loses the chat if they refresh the page
+- Cancelling in the dashboard does not tell the customer
+- The dashboard password has no lockout: use a long, unique one
+- One slow model reply delays other customers
 - No reminders, payments, voice notes or customer self-cancellation
 - The web chat has only a basic shared rate limit
 - Real customer data needs consent, retention rules and security review, especially for clinics
